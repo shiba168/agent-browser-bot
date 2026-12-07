@@ -1,4 +1,4 @@
-import { Sandbox } from "@vercel/sandbox";
+import type { Sandbox } from "@vercel/sandbox";
 import { config, sandboxEnabled, hasExplicitSandboxCreds } from "../config.js";
 
 /**
@@ -15,6 +15,8 @@ export class AgentComputer {
 
   private async ensure(): Promise<Sandbox> {
     if (this.sandbox) return this.sandbox;
+    // Loaded on first use only, so the bot still works if the sandbox SDK can't load.
+    const { Sandbox } = await import("@vercel/sandbox");
     const base = { timeout: config.sandboxTimeoutMin * 60 * 1000, resources: { vcpus: 2 } };
     // On Vercel, no token needed: the SDK uses the deployment's OIDC identity.
     this.sandbox = hasExplicitSandboxCreds
