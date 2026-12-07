@@ -328,7 +328,7 @@
     if (withAgentDefault) { const o = el("option", null, `${shortModel(agent()?.model)} (agent default)`); o.value = ""; sel.append(o); }
     const groups = {};
     S.models.forEach((m) => (groups[m.provider] ||= []).push(m));
-    const order = ["anthropic", "openai", "google", "xai", "deepseek", "mistral", "meta"];
+    const order = ["anthropic", "openai", "google", "xai", "spacexai", "deepseek", "mistral", "meta"];
     const rank = (p) => { const i = order.indexOf(p); return i < 0 ? 99 : i; };
     Object.keys(groups).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).forEach((p) => {
       const g = el("optgroup"); g.label = p;
