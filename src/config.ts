@@ -14,7 +14,8 @@ export const config = {
   priceIn: num("PRICE_INPUT_PER_MTOK", 2),
   priceOut: num("PRICE_OUTPUT_PER_MTOK", 10),
 
-  telegramToken: process.env.TELEGRAM_BOT_TOKEN ?? "",
+  // Also accepts the misspelled TELEGRAM_BOT_TOOKEN that exists in the Vercel project.
+  telegramToken: process.env.TELEGRAM_BOT_TOKEN || process.env.TELEGRAM_BOT_TOOKEN || "",
   allowedUserIds: (process.env.TELEGRAM_ALLOWED_USER_IDS ?? "")
     .split(",")
     .map((s) => s.trim())
