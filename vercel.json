@@ -6,6 +6,12 @@
     },
     "api/setup.ts": {
       "maxDuration": 30
+    },
+    "api/task.ts": {
+      "maxDuration": 300
+    },
+    "api/apps.ts": {
+      "maxDuration": 60
     }
   }
 }

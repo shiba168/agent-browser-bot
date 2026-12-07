@@ -92,11 +92,23 @@ export async function connectLink(telegramUserId: number, app: string): Promise<
   return req.redirectUrl as string;
 }
 
-/** /apps → connection status of each app. */
-export async function appStatus(telegramUserId: number): Promise<string> {
+export interface AppState {
+  slug: string;
+  name: string;
+  logo?: string;
+  connected: boolean;
+}
+
+/** Connection status of each configured app. */
+export async function appStatusList(telegramUserId: number): Promise<AppState[]> {
   const session = await createSession(telegramUserId, "read");
   const res = await session.toolkits();
-  const items = (res.items ?? []) as { slug: string; name: string; isNoAuth?: boolean; connection?: { isActive?: boolean } }[];
-  const lines = items.map((t) => `${t.connection?.isActive || t.isNoAuth ? "✅" : "⚪️"} ${t.name} (${t.slug})`);
-  return lines.join("\n") || "No apps configured.";
+  const items = (res.items ?? []) as { slug: string; name: string; logo?: string; isNoAuth?: boolean; connection?: { isActive?: boolean } }[];
+  return items.map((t) => ({ slug: t.slug, name: t.name, logo: t.logo, connected: Boolean(t.connection?.isActive || t.isNoAuth) }));
+}
+
+/** /apps → connection status of each app, as text. */
+export async function appStatus(telegramUserId: number): Promise<string> {
+  const apps = await appStatusList(telegramUserId);
+  return apps.map((a) => `${a.connected ? "✅" : "⚪️"} ${a.name} (${a.slug})`).join("\n") || "No apps configured.";
 }

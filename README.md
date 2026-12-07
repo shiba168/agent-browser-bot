@@ -85,6 +85,15 @@ npm i -g pm2 && pm2 start "npm start" --name agent-bot && pm2 save && pm2 startu
 
 The bot uses long polling, so no domain, webhook or open port is needed. The VPS only runs the "brain"; browsing happens in Steel's cloud and shell work in Vercel Sandbox.
 
+## Web dashboard
+
+Open `https://agent-browser-bot.vercel.app` to use the same agent from your browser. You type a task, watch the progress live, and get screenshots, the report and the cost. An Apps panel lets you connect Gmail, Vercel and the rest with one click.
+
+- The password is `WEB_PASSWORD` if you set it in Vercel. Otherwise it's `TELEGRAM_WEBHOOK_SECRET`. Set your own `WEB_PASSWORD` and redeploy.
+- Leave **Allow changes** off for read-only tasks. Turning it on is the same as `/do` in Telegram.
+- The dashboard shares app connections with your Telegram account (the first ID in `TELEGRAM_ALLOWED_USER_IDS`).
+- Task history is stored only in your browser.
+
 ## Apps (Gmail, Vercel, Supabase, Hostinger, OpenSEO) via Composio
 
 Composio is the vault. It stores each app's login (OAuth token or API key) and refreshes it. The bot only holds `COMPOSIO_API_KEY`.

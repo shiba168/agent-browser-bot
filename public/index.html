@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Agent Console</title>
+<style>
+  :root{
+    --bg:#0b0d10;--panel:#12151a;--panel2:#171b21;--line:#232830;--text:#e7eaee;--muted:#8a93a0;
+    --accent:#4f8cff;--accent2:#7aa7ff;--ok:#33c37a;--warn:#f0b443;--bad:#ef5b5b;--r:12px;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  button{font:inherit;cursor:pointer}
+  .hidden{display:none!important}
+
+  /* Login */
+  #login{min-height:100%;display:grid;place-items:center;padding:24px}
+  .login-card{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:16px}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent)}
+  .login-card p{color:var(--muted);margin:8px 0 20px}
+  input[type=password],textarea{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px 14px;font:inherit;outline:none}
+  input[type=password]:focus,textarea:focus{border-color:var(--accent)}
+  .btn{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:11px 16px;font-weight:600}
+  .btn:hover{background:var(--accent2)}
+  .btn:disabled{opacity:.5;cursor:default}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+  .btn.ghost:hover{border-color:var(--muted)}
+  .btn.danger{background:var(--bad)}
+  .err{color:var(--bad);font-size:13px;min-height:18px;margin-top:8px}
+
+  /* App shell */
+  #app{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:100%}
+  aside{border-right:1px solid var(--line);background:var(--panel);padding:18px;display:flex;flex-direction:column;gap:22px}
+  main{padding:24px clamp(16px,4vw,48px);max-width:980px;width:100%;min-width:0}
+  h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;font-weight:600}
+  .app-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid transparent}
+  .app-row:hover{background:var(--panel2);border-color:var(--line)}
+  .app-row img{width:20px;height:20px;border-radius:5px;background:#fff}
+  .app-row .name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .pill.ok{color:var(--ok);border-color:rgba(51,195,122,.35)}
+  .link-btn{background:none;border:0;color:var(--accent2);padding:2px 4px;font-size:12px}
+  .muted{color:var(--muted)}
+  .small{font-size:12px}
+  .hist-item{padding:8px 10px;border-radius:10px;cursor:pointer;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hist-item:hover{background:var(--panel2);color:var(--text)}
+
+  .composer{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .composer textarea{border:0;background:transparent;resize:vertical;min-height:84px;padding:6px}
+  .composer-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+  .spacer{flex:1}
+  .toggle{display:flex;align-items:center;gap:8px;color:var(--muted);user-select:none;cursor:pointer;padding:6px 10px;border-radius:10px;border:1px solid var(--line)}
+  .toggle input{accent-color:var(--bad)}
+  .toggle.on{color:var(--bad);border-color:rgba(239,91,91,.5);background:rgba(239,91,91,.08)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 26px}
+  .chip{background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:6px 12px;font-size:13px}
+  .chip:hover{color:var(--text);border-color:var(--muted)}
+
+  .run{background:var(--panel);border:1px solid var(--line);border-radius:16px;margin-bottom:18px;overflow:hidden}
+  .run-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .run-head .task{flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .badge{font-size:11px;padding:3px 8px;border-radius:999px;background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+  .badge.write{color:var(--bad);border-color:rgba(239,91,91,.45)}
+  .spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .log{font-family:var(--mono);font-size:12.5px;color:var(--muted);padding:12px 16px;max-height:220px;overflow:auto;border-bottom:1px solid var(--line)}
+  .log div{padding:1px 0}
+  .log div:last-child{color:var(--text)}
+  .live{padding:10px 16px;border-bottom:1px solid var(--line);font-size:13px}
+  .live a{color:var(--accent2)}
+  .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .shot{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#000;cursor:zoom-in}
+  .shot img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top}
+  .shot span{display:block;padding:6px 8px;font-size:12px;color:var(--muted);background:var(--panel2)}
+  .report{padding:16px;white-space:pre-wrap;line-height:1.6}
+  .foot{padding:10px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}
+  .empty{color:var(--muted);text-align:center;padding:40px 0}
+
+  #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);display:grid;place-items:center;padding:24px;cursor:zoom-out;z-index:10}
+  #lightbox img{max-width:100%;max-height:100%;border-radius:10px}
+
+  @media (max-width:820px){
+    #app{grid-template-columns:minmax(0,1fr)}
+    aside,main{min-width:0;max-width:100vw}
+    aside{border-right:0;border-bottom:1px solid var(--line)}
+    #history-wrap{display:none}
+  }
+</style>
+</head>
+<body>
+
+<section id="login" class="hidden">
+  <form class="login-card" id="login-form">
+    <div class="brand"><span class="dot"></span>Agent Console</div>
+    <p>Enter your dashboard password to continue.</p>
+    <input type="password" id="pw" placeholder="Password" autocomplete="current-password" required>
+    <div class="err" id="login-err"></div>
+    <button class="btn" style="width:100%;margin-top:6px" type="submit">Unlock</button>
+  </form>
+</section>
+
+<div id="app" class="hidden">
+  <aside>
+    <div class="brand"><span class="dot"></span>Agent Console</div>
+
+    <div>
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <h3 style="margin:0">Apps</h3>
+        <button class="link-btn" id="apps-refresh" title="Refresh">Refresh</button>
+      </div>
+      <div id="apps" style="margin-top:10px"><div class="muted small">Loading…</div></div>
+      <div class="err small" id="apps-err"></div>
+    </div>
+
+    <div id="history-wrap" style="flex:1;min-height:0;overflow:auto">
+      <h3>Recent tasks</h3>
+      <div id="history"><div class="muted small">No tasks yet.</div></div>
+    </div>
+
+    <button class="btn ghost small" id="logout">Lock</button>
+  </aside>
+
+  <main>
+    <form class="composer" id="composer">
+      <textarea id="task" placeholder="Tell the agent what to do… e.g. Audit the on-page SEO of https://yourbrand.com and screenshot the hero section" required></textarea>
+      <div class="composer-bar">
+        <label class="toggle" id="mode-wrap" title="When off, the agent can only read. When on, it may send email, edit DNS, deploy, etc.">
+          <input type="checkbox" id="mode"> Allow changes
+        </label>
+        <span class="muted small" id="mode-hint">Read-only</span>
+        <span class="spacer"></span>
+        <button type="button" class="btn danger hidden" id="stop">Stop</button>
+        <button class="btn" id="run" type="submit">Run task</button>
+      </div>
+    </form>
+
+    <div class="chips" id="chips"></div>
+
+    <div id="runs"><div class="empty">Results will appear here.</div></div>
+  </main>
+</div>
+
+<div id="lightbox" class="hidden"><img alt=""></div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const store = {
+    get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+    set(k,v){ try { localStorage.setItem(k,v); } catch {} },
+    del(k){ try { localStorage.removeItem(k); } catch {} },
+  };
+  let key = store.get("agent_key") || "";
+  let controller = null;
+
+  const EXAMPLES = [
+    "Audit the on-page SEO of https://example.com",
+    "Summarise my unread emails from today",
+    "List my latest Vercel deployments and flag any failures",
+    "Check keyword rankings for my main brand in OpenSEO",
+    "Show the DNS records for my Hostinger domains",
+  ];
+
+  const api = (path, opts = {}) =>
+    fetch(path, { ...opts, headers: { "content-type": "application/json", "x-access-key": key, ...(opts.headers || {}) } });
+
+  // ---------- Auth ----------
+  async function tryUnlock(k) {
+    key = k;
+    const r = await api("/api/apps");
+    if (r.status === 401) return false;
+    store.set("agent_key", k);
+    return true;
+  }
+  function showLogin(msg = "") {
+    $("#app").classList.add("hidden");
+    $("#login").classList.remove("hidden");
+    $("#login-err").textContent = msg;
+    $("#pw").focus();
+  }
+  function showApp() {
+    $("#login").classList.add("hidden");
+    $("#app").classList.remove("hidden");
+    loadApps(); renderHistory(); $("#task").focus();
+  }
+  $("#login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("#login-err").textContent = "";
+    try { (await tryUnlock($("#pw").value.trim())) ? showApp() : showLogin("Wrong password."); }
+    catch { showLogin("Couldn't reach the server."); }
+  });
+  $("#logout").addEventListener("click", () => { store.del("agent_key"); key = ""; showLogin(); });
+
+  // ---------- Apps ----------
+  async function loadApps() {
+    const box = $("#apps"); $("#apps-err").textContent = "";
+    box.innerHTML = '<div class="muted small">Loading…</div>';
+    try {
+      const r = await api("/api/apps");
+      if (r.status === 401) return showLogin("Session expired.");
+      const d = await r.json();
+      if (!d.enabled) { box.innerHTML = '<div class="muted small">Apps are off. Add COMPOSIO_API_KEY in Vercel.</div>'; return; }
+      if (d.error) $("#apps-err").textContent = d.error;
+      box.innerHTML = "";
+      (d.apps || []).forEach((a) => {
+        const row = document.createElement("div");
+        row.className = "app-row";
+        const img = document.createElement("img");
+        img.src = a.logo || ""; img.alt = ""; img.onerror = () => (img.style.visibility = "hidden");
+        const name = document.createElement("span"); name.className = "name"; name.textContent = a.name;
+        row.append(img, name);
+        if (a.connected) {
+          const p = document.createElement("span"); p.className = "pill ok"; p.textContent = "Connected"; row.append(p);
+        } else {
+          const b = document.createElement("button"); b.className = "link-btn"; b.textContent = "Connect";
+          b.onclick = () => connect(a.slug, b); row.append(b);
+        }
+        box.append(row);
+      });
+      if (!box.children.length) box.innerHTML = '<div class="muted small">No apps configured.</div>';
+    } catch (e) { box.innerHTML = ""; $("#apps-err").textContent = "Couldn't load apps."; }
+  }
+  async function connect(slug, btn) {
+    btn.disabled = true; btn.textContent = "Opening…";
+    const w = window.open("about:blank", "_blank");
+    try {
+      const r = await api("/api/apps", { method: "POST", body: JSON.stringify({ app: slug }) });
+      const d = await r.json();
+      if (!r.ok || !d.url) throw new Error(d.error || "No link returned");
+      if (w) w.location.href = d.url; else location.href = d.url;
+      btn.textContent = "Waiting…";
+      setTimeout(loadApps, 15000);
+    } catch (e) {
+      if (w) w.close();
+      $("#apps-err").textContent = `${slug}: ${e.message}`;
+      btn.disabled = false; btn.textContent = "Connect";
+    }
+  }
+  $("#apps-refresh").onclick = loadApps;
+
+  // ---------- Composer ----------
+  const modeBox = $("#mode");
+  modeBox.addEventListener("change", () => {
+    $("#mode-wrap").classList.toggle("on", modeBox.checked);
+    $("#mode-hint").textContent = modeBox.checked ? "Can send, create, edit and delete" : "Read-only";
+  });
+  EXAMPLES.forEach((t) => {
+    const c = document.createElement("button"); c.type = "button"; c.className = "chip"; c.textContent = t;
+    c.onclick = () => { $("#task").value = t; $("#task").focus(); };
+    $("#chips").append(c);
+  });
+  $("#task").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("#composer").requestSubmit();
+  });
+  $("#stop").onclick = () => controller?.abort();
+
+  $("#composer").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const task = $("#task").value.trim();
+    if (!task || controller) return;
+    const mode = modeBox.checked ? "write" : "read";
+    if (mode === "write" && !confirm("Allow this task to make changes (send email, edit DNS, deploy…)?")) return;
+    await runTask(task, mode);
+  });
+
+  // ---------- Run ----------
+  function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+
+  async function runTask(task, mode) {
+    const runs = $("#runs"); runs.querySelector(".empty")?.remove();
+    const card = el("div", "run");
+    const head = el("div", "run-head");
+    const spin = el("div", "spin");
+    head.append(spin, el("div", "task", task), el("span", "badge" + (mode === "write" ? " write" : ""), mode === "write" ? "Changes allowed" : "Read-only"));
+    const log = el("div", "log");
+    const live = el("div", "live hidden");
+    const shots = el("div", "shots hidden");
+    const report = el("div", "report hidden");
+    const foot = el("div", "foot hidden");
+    card.append(head, log, live, shots, report, foot);
+    runs.prepend(card);
+
+    controller = new AbortController();
+    $("#run").disabled = true; $("#stop").classList.remove("hidden");
+    let finished = null;
+    try {
+      const r = await api("/api/task", { method: "POST", body: JSON.stringify({ task, mode }), signal: controller.signal });
+      if (r.status === 401) { showLogin("Session expired."); throw new Error("Not authorised"); }
+      if (!r.ok || !r.body) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
+      const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+          if (!line) continue;
+          let ev; try { ev = JSON.parse(line); } catch { continue; }
+          if (ev.type === "progress") { log.append(el("div", null, ev.line)); log.scrollTop = log.scrollHeight; }
+          else if (ev.type === "live") { live.classList.remove("hidden"); live.innerHTML = ""; const a = el("a", null, "👁 Watch the browser live"); a.href = ev.url; a.target = "_blank"; a.rel = "noopener"; live.append(a); }
+          else if (ev.type === "screenshot") {
+            shots.classList.remove("hidden");
+            const s = el("div", "shot"); const img = new Image(); img.src = "data:image/jpeg;base64," + ev.jpegBase64; img.alt = ev.label;
+            s.append(img, el("span", null, ev.label)); s.onclick = () => openLightbox(img.src); shots.append(s);
+          }
+          else if (ev.type === "done") { finished = ev; }
+          else if (ev.type === "error") { throw new Error(ev.message); }
+        }
+      }
+      if (!finished) throw new Error("The task ended without a report (it may have hit the time limit).");
+      report.classList.remove("hidden"); report.textContent = finished.report;
+      foot.classList.remove("hidden");
+      foot.append(el("span", null, `${finished.steps} steps`), el("span", null, `~$${finished.costUsd.toFixed(3)}`), el("span", null, `${finished.seconds}s`));
+      if (finished.stoppedReason !== "done") foot.append(el("span", null, `stopped: ${finished.stoppedReason}`));
+      saveHistory({ task, mode, report: finished.report, cost: finished.costUsd, at: Date.now() });
+    } catch (e) {
+      report.classList.remove("hidden");
+      report.style.color = "var(--bad)";
+      report.textContent = e.name === "AbortError" ? "Stopped." : "❌ " + e.message;
+    } finally {
+      spin.remove(); controller = null;
+      $("#run").disabled = false; $("#stop").classList.add("hidden");
+    }
+  }
+
+  // ---------- History (this browser only) ----------
+  function getHistory() { try { return JSON.parse(store.get("agent_history") || "[]"); } catch { return []; } }
+  function saveHistory(item) { const h = [item, ...getHistory()].slice(0, 25); store.set("agent_history", JSON.stringify(h)); renderHistory(); }
+  function renderHistory() {
+    const h = getHistory(); const box = $("#history"); box.innerHTML = "";
+    if (!h.length) { box.innerHTML = '<div class="muted small">No tasks yet.</div>'; return; }
+    h.forEach((it) => {
+      const d = el("div", "hist-item", it.task); d.title = it.task;
+      d.onclick = () => {
+        $("#runs").querySelector(".empty")?.remove();
+        const card = el("div", "run");
+        const head = el("div", "run-head");
+        head.append(el("div", "task", it.task), el("span", "badge" + (it.mode === "write" ? " write" : ""), new Date(it.at).toLocaleString()));
+        card.append(head, el("div", "report", it.report));
+        $("#runs").prepend(card);
+      };
+      box.append(d);
+    });
+  }
+
+  // ---------- Lightbox ----------
+  function openLightbox(src) { const lb = $("#lightbox"); lb.querySelector("img").src = src; lb.classList.remove("hidden"); }
+  $("#lightbox").onclick = () => $("#lightbox").classList.add("hidden");
+
+  // ---------- Boot ----------
+  (async () => {
+    if (!key) return showLogin();
+    try { (await tryUnlock(key)) ? showApp() : showLogin(); } catch { showLogin("Couldn't reach the server."); }
+  })();
+})();
+</script>
+</body>
+</html>
