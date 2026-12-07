@@ -6,6 +6,15 @@ function num(name: string, fallback: number): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function parseJson(v: string | undefined): unknown {
+  try {
+    return v ? JSON.parse(v) : {};
+  } catch {
+    console.error("COMPOSIO_AUTH_CONFIGS is not valid JSON; ignoring it");
+    return {};
+  }
+}
+
 export const config = {
   anthropicKey: process.env.ANTHROPIC_API_KEY ?? "",
   model: process.env.AGENT_MODEL || "claude-sonnet-5-5",
@@ -32,6 +41,15 @@ export const config = {
   vercelTeamId: process.env.VERCEL_TEAM_ID ?? "",
   vercelProjectId: process.env.VERCEL_PROJECT_ID ?? "",
   sandboxTimeoutMin: num("SANDBOX_TIMEOUT_MINUTES", 15),
+
+  /** Composio = the app vault (Gmail, Vercel, Supabase, Hostinger, OpenSEO…). */
+  composioKey: process.env.COMPOSIO_API_KEY ?? "",
+  composioToolkits: (process.env.COMPOSIO_TOOLKITS || "gmail,vercel,supabase,hostinger,openseo_mcp")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
+  /** Optional JSON map toolkit → auth config id, e.g. {"hostinger":"ac_123"} (for non-managed apps). */
+  composioAuthConfigs: parseJson(process.env.COMPOSIO_AUTH_CONFIGS) as Record<string, string>,
 
   /** Telegram webhook secret (Vercel mode). Also the key for /api/setup. */
   webhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET ?? "",

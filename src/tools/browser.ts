@@ -15,6 +15,9 @@ export class AgentBrowser {
   page?: Page;
   private sessionId?: string;
   liveViewUrl?: string;
+  private starting?: Promise<void>;
+  /** Called once the browser is up (e.g. to send the live-view link). */
+  onStart?: (b: AgentBrowser) => void | Promise<void>;
   /** Screenshots taken during the task, newest last (JPEG buffers). */
   screenshots: { label: string; data: Buffer }[] = [];
 
@@ -65,7 +68,14 @@ export class AgentBrowser {
     await this.page.setViewportSize({ width: 1280, height: 800 });
   }
 
+  /** Start on first use, so tasks that only use apps never pay for a browser. */
+  async ensure(): Promise<void> {
+    this.starting ??= this.start().then(() => this.onStart?.(this));
+    return this.starting;
+  }
+
   async stop(): Promise<void> {
+    if (!this.browser && !this.sessionId) return; // never started
     try {
       await this.browser?.close();
     } catch {}

@@ -3,6 +3,7 @@ import { config, sandboxEnabled } from "./config.js";
 import { runAgent } from "./agent.js";
 import { AgentBrowser } from "./tools/browser.js";
 import { AgentComputer } from "./tools/sandbox.js";
+import { AgentApps, appsEnabled, appStatus, connectLink, APP_ALIASES } from "./tools/apps.js";
 
 const running = new Map<number, AbortController>(); // one task per chat (per instance)
 
@@ -30,6 +31,9 @@ bot.command(["start", "help"], (ctx) =>
       "• Open example.com/promotions and screenshot the top banner",
       "• Compare title tags of site-a.com and site-b.com",
       "",
+      "/do <task> — same, but allowed to make changes (send email, edit DNS, deploy…)",
+      "/apps — which apps are connected",
+      "/connect <app> — connect gmail, vercel, supabase, hostinger or openseo",
       "/stop — cancel the current task",
       `Limits: ${config.maxSteps} steps, $${config.maxTaskUsd.toFixed(2)} per task · model ${config.model}`,
     ].join("\n"),
@@ -43,15 +47,45 @@ bot.command("stop", async (ctx) => {
   await ctx.reply("Stopping after the current step…");
 });
 
-bot.on("message:text", async (ctx) => {
+bot.command("apps", async (ctx) => {
+  if (!appsEnabled()) return ctx.reply("Apps are off: set COMPOSIO_API_KEY in Vercel.");
+  try {
+    await ctx.reply(await appStatus(ctx.from!.id));
+  } catch (e) {
+    await ctx.reply(`❌ ${(e as Error).message}`);
+  }
+});
+
+bot.command("connect", async (ctx) => {
+  if (!appsEnabled()) return ctx.reply("Apps are off: set COMPOSIO_API_KEY in Vercel.");
+  const app = (ctx.match || "").trim().toLowerCase();
+  if (!app) return ctx.reply(`Usage: /connect <app>\nApps: ${Object.keys(APP_ALIASES).filter((a) => !a.includes("_")).join(", ")}`);
+  try {
+    const url = await connectLink(ctx.from!.id, app);
+    await ctx.reply(`🔐 Open this link to connect ${app} (it's stored in Composio's vault, not in this bot):\n${url}\n\nThen send /apps to check.`);
+  } catch (e) {
+    await ctx.reply(
+      `❌ Couldn't start the ${app} connection: ${(e as Error).message}\n\nFor apps Composio doesn't manage (Hostinger, OpenSEO), first create an auth config in the Composio dashboard and add its id to COMPOSIO_AUTH_CONFIGS in Vercel.`,
+    );
+  }
+});
+
+bot.command("do", (ctx) => runTask(ctx, (ctx.match || "").trim(), "write"));
+
+bot.on("message:text", (ctx) => {
+  const text = ctx.message.text.trim();
+  if (text.startsWith("/")) return;
+  return runTask(ctx, text, "read");
+});
+
+async function runTask(ctx: any, task: string, mode: "read" | "write") {
   const chatId = ctx.chat.id;
-  const task = ctx.message.text.trim();
-  if (task.startsWith("/")) return;
+  if (!task) return ctx.reply("Send a task after /do, e.g. /do email the audit to client@example.com");
   if (running.has(chatId)) return ctx.reply("I'm still on the previous task. /stop to cancel it.");
 
   const controller = new AbortController();
   running.set(chatId, controller);
-  const status = await ctx.reply("🚀 Starting a fresh browser…");
+  const status = await ctx.reply(mode === "write" ? "🚀 On it (changes allowed)…" : "🚀 On it…");
   const log: string[] = [];
   let lastEdit = 0;
   const updateStatus = async (line: string, force = false) => {
@@ -64,12 +98,15 @@ bot.on("message:text", async (ctx) => {
   };
 
   const browser = new AgentBrowser();
+  browser.onStart = async (b) => {
+    if (b.liveViewUrl) await ctx.reply(`👁 Watch live: ${b.liveViewUrl}`);
+  };
   const computer = new AgentComputer();
+  const apps = new AgentApps(ctx.from.id, mode);
   const t0 = Date.now();
   try {
-    await browser.start();
-    if (browser.liveViewUrl) await ctx.reply(`👁 Watch live: ${browser.liveViewUrl}`);
-    const result = await runAgent({ task, browser, computer, onProgress: (l) => updateStatus(l), signal: controller.signal });
+    await apps.init().catch((e) => updateStatus(`⚠️ Apps unavailable: ${(e as Error).message.slice(0, 120)}`, true));
+    const result = await runAgent({ task, browser, computer, apps, onProgress: (l: string) => updateStatus(l), signal: controller.signal });
 
     await ctx.api
       .editMessageText(chatId, status.message_id, ["✅ Finished", ...log.slice(-12)].join("\n"))
@@ -95,7 +132,7 @@ bot.on("message:text", async (ctx) => {
     running.delete(chatId);
     await Promise.allSettled([browser.stop(), computer.stop()]); // always throw the machines away
   }
-});
+}
 
 bot.catch((err) => console.error("Bot error:", err.error));
 return bot;

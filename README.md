@@ -85,6 +85,18 @@ npm i -g pm2 && pm2 start "npm start" --name agent-bot && pm2 save && pm2 startu
 
 The bot uses long polling, so no domain, webhook or open port is needed. The VPS only runs the "brain"; browsing happens in Steel's cloud and shell work in Vercel Sandbox.
 
+## Apps (Gmail, Vercel, Supabase, Hostinger, OpenSEO) via Composio
+
+Composio is the vault. It stores each app's login (OAuth token or API key) and refreshes it. The bot only holds `COMPOSIO_API_KEY`.
+
+1. Create a key at platform.composio.dev, then add `COMPOSIO_API_KEY` in Vercel and redeploy.
+2. In Telegram, run `/connect gmail`, `/connect vercel` and `/connect supabase`. Open each link and approve.
+3. Hostinger (API key) and OpenSEO (OAuth) aren't managed by Composio itself. In the Composio dashboard, go to **Auth Configs → Create** for `hostinger` and `openseo_mcp`, then add their ids to Vercel:
+   `COMPOSIO_AUTH_CONFIGS={"hostinger":"ac_...","openseo_mcp":"ac_..."}`. After that, `/connect hostinger` asks for your Hostinger API token on Composio's page, not in Telegram.
+4. `/apps` shows what's connected.
+
+**Read-only by default.** A normal message hides every app tool that creates, updates or deletes. Start the message with `/do` to allow changes, for example `/do email this audit to client@example.com` or `/do add an A record for brand.com`. The agent is told to make only the changes you asked for and to list them in its report.
+
 ## Cost controls (built in)
 
 - `MAX_STEPS` (default 30) and `MAX_TASK_USD` (default $1) per task. When either is hit the agent stops and writes a report from what it has.

@@ -35,6 +35,8 @@ export async function GET(request: Request): Promise<Response> {
     ANTHROPIC_API_KEY: Boolean(config.anthropicKey),
     TELEGRAM_ALLOWED_USER_IDS: config.allowedUserIds.length > 0,
     browser: config.browserProvider,
+    COMPOSIO_API_KEY: Boolean(config.composioKey),
+    apps: config.composioToolkits,
     browserKey: config.browserProvider === "steel" ? Boolean(config.steelKey) : Boolean(config.browserbaseKey),
   };
   return Response.json({ webhook, telegram: body.ok ? "connected" : body.description, envChecks: checks });
