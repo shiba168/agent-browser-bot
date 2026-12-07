@@ -1,4 +1,3 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import { config } from "../config.js";
 
 /**
@@ -7,7 +6,7 @@ import { config } from "../config.js";
  *
  * Modes:
  *  - read  (default): tools tagged create/update/destructive are hidden from the agent.
- *  - write (/do ...): everything is available.
+ *  - write (/do or "Allow changes"): everything is available.
  */
 export const APP_ALIASES: Record<string, string> = {
   gmail: "gmail",
@@ -22,13 +21,12 @@ export const appsEnabled = () => Boolean(config.composioKey);
 
 let composioPromise: Promise<any> | undefined;
 async function getComposio() {
-  // Loaded lazily so the bot keeps working if Composio isn't configured.
   composioPromise ??= (async () => {
-    const [{ Composio }, { AnthropicProvider }] = await Promise.all([
+    const [{ Composio }, { VercelProvider }] = await Promise.all([
       import("@composio/core"),
-      import("@composio/anthropic"),
+      import("@composio/vercel"),
     ]);
-    return new Composio({ apiKey: config.composioKey, provider: new AnthropicProvider() });
+    return new Composio({ apiKey: config.composioKey, provider: new VercelProvider() });
   })();
   return composioPromise;
 }
@@ -42,51 +40,37 @@ async function createSession(telegramUserId: number, mode: "read" | "write") {
   return composio.create(userIdFor(telegramUserId), {
     toolkits: config.composioToolkits,
     ...(Object.keys(config.composioAuthConfigs).length ? { authConfigs: config.composioAuthConfigs } : {}),
-    manageConnections: false, // connections are made with /connect, never by the agent
-    sandbox: { enable: false }, // the agent already has its own computer
+    manageConnections: false, // connections are made with Connect / /connect, never by the agent
+    sandbox: { enable: false }, // agents already have their own computer
     ...(mode === "read" ? { tags: { disable: ["createHint", "updateHint", "destructiveHint"] } } : {}),
   });
 }
 
-/** Per-task handle: the tools to give Claude, and how to run them. */
+/** Per-run handle: AI SDK tools (with execute) for the connected apps. */
 export class AgentApps {
-  private session: any;
-  tools: Anthropic.Tool[] = [];
-  private names = new Set<string>();
+  /** AI SDK ToolSet: name → tool with execute */
+  tools: Record<string, any> = {};
 
   constructor(
-    private telegramUserId: number,
+    private ownerId: number,
     readonly mode: "read" | "write",
   ) {}
 
   async init(): Promise<void> {
     if (!appsEnabled()) return;
-    this.session = await createSession(this.telegramUserId, this.mode);
-    const tools = (await this.session.tools()) as Anthropic.Tool[];
-    this.tools = tools.map(({ name, description, input_schema }) => ({ name, description, input_schema }));
-    this.names = new Set(this.tools.map((t) => t.name));
+    const session = await createSession(this.ownerId, this.mode);
+    this.tools = (await session.tools()) as Record<string, any>;
   }
 
-  has(name: string) {
-    return this.names.has(name);
-  }
-
-  async run(name: string, input: Record<string, unknown>): Promise<string> {
-    const res = name.startsWith("COMPOSIO_")
-      ? await this.session.executeMeta(name, input)
-      : await this.session.execute(name, input);
-    const out =
-      res.resultType === "completed"
-        ? JSON.stringify(res.data)
-        : `${res.resultType.toUpperCase()}: ${res.error ?? "no details"}`;
-    return out.length > 8000 ? out.slice(0, 8000) + "…[truncated]" : out;
+  get count() {
+    return Object.keys(this.tools).length;
   }
 }
 
-/** /connect <app> → a link the user opens to sign in (or paste an API key) on Composio. */
-export async function connectLink(telegramUserId: number, app: string): Promise<string> {
+/** A link the user opens to sign in (or paste an API key) on Composio. */
+export async function connectLink(ownerId: number, app: string): Promise<string> {
   const slug = APP_ALIASES[app.toLowerCase()] ?? app.toLowerCase();
-  const session = await createSession(telegramUserId, "read");
+  const session = await createSession(ownerId, "read");
   const req = await session.authorize(slug);
   if (!req.redirectUrl) throw new Error(`Composio returned no link for ${slug}`);
   return req.redirectUrl as string;
@@ -99,16 +83,14 @@ export interface AppState {
   connected: boolean;
 }
 
-/** Connection status of each configured app. */
-export async function appStatusList(telegramUserId: number): Promise<AppState[]> {
-  const session = await createSession(telegramUserId, "read");
+export async function appStatusList(ownerId: number): Promise<AppState[]> {
+  const session = await createSession(ownerId, "read");
   const res = await session.toolkits();
   const items = (res.items ?? []) as { slug: string; name: string; logo?: string; isNoAuth?: boolean; connection?: { isActive?: boolean } }[];
   return items.map((t) => ({ slug: t.slug, name: t.name, logo: t.logo, connected: Boolean(t.connection?.isActive || t.isNoAuth) }));
 }
 
-/** /apps → connection status of each app, as text. */
-export async function appStatus(telegramUserId: number): Promise<string> {
-  const apps = await appStatusList(telegramUserId);
+export async function appStatus(ownerId: number): Promise<string> {
+  const apps = await appStatusList(ownerId);
   return apps.map((a) => `${a.connected ? "✅" : "⚪️"} ${a.name} (${a.slug})`).join("\n") || "No apps configured.";
 }

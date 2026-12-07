@@ -85,14 +85,25 @@ npm i -g pm2 && pm2 start "npm start" --name agent-bot && pm2 save && pm2 startu
 
 The bot uses long polling, so no domain, webhook or open port is needed. The VPS only runs the "brain"; browsing happens in Steel's cloud and shell work in Vercel Sandbox.
 
-## Web dashboard
+## Agent Hub (web)
 
-Open `https://agent-browser-bot.vercel.app` to use the same agent from your browser. You type a task, watch the progress live, and get screenshots, the report and the cost. An Apps panel lets you connect Gmail, Vercel and the rest with one click.
+Open `https://agent-browser-bot.vercel.app`. It's a chat interface for your team of agents:
 
-- The password is `WEB_PASSWORD` if you set it in Vercel. Otherwise it's `TELEGRAM_WEBHOOK_SECRET`. Set your own `WEB_PASSWORD` and redeploy.
-- Leave **Allow changes** off for read-only tasks. Turning it on is the same as `/do` in Telegram.
-- The dashboard shares app connections with your Telegram account (the first ID in `TELEGRAM_ALLOWED_USER_IDS`).
-- Task history is stored only in your browser.
+- **Agents** (left): click one to chat with it, **⋯** to edit, **＋ New** to create one. Each agent has a name, emoji, description, instructions, a **model** (any model on Vercel AI Gateway: Claude, GPT, Gemini, Grok…), and tools: own browser, apps (Composio) and own computer (Vercel Sandbox).
+- **Delegation:** agents with "Can delegate" get an `ask_agent` tool and can hand work to teammates. The teammates share the same browser, budget and time limit, and you can watch each hand-off in the steps.
+- **Model picker** (top right): use a different model for this chat without changing the agent.
+- **Allow changes:** off means read-only. On means the agent may send email, edit DNS, deploy, and so on.
+- Chats, messages and screenshots are saved in Supabase (project `agent-hub`), so the same history shows up on any device.
+- The password is `WEB_PASSWORD`, or `TELEGRAM_WEBHOOK_SECRET` if `WEB_PASSWORD` isn't set.
+
+Telegram uses the same agents: `/agents`, `/agent <name>`, `/new`, `/do`, `/apps`, `/connect`.
+
+### Required settings (Vercel → Environment Variables)
+| Key | Value |
+|---|---|
+| `SUPABASE_URL` | `https://cgenwbuadljoamjnonwz.supabase.co` |
+| `SUPABASE_SECRET_KEY` | Supabase → agent-hub → Settings → API Keys → **Secret key** (`sb_secret_…`) |
+| AI models | Nothing to add on Vercel: AI Gateway signs in with the deployment's identity. Top up or add your own provider keys under Vercel → AI Gateway. |
 
 ## Apps (Gmail, Vercel, Supabase, Hostinger, OpenSEO) via Composio
 

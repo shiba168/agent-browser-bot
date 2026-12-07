@@ -7,11 +7,23 @@
     "api/setup.ts": {
       "maxDuration": 30
     },
-    "api/task.ts": {
-      "maxDuration": 300
-    },
     "api/apps.ts": {
       "maxDuration": 60
+    },
+    "api/chat.ts": {
+      "maxDuration": 300
+    },
+    "api/agents.ts": {
+      "maxDuration": 30
+    },
+    "api/chats.ts": {
+      "maxDuration": 30
+    },
+    "api/models.ts": {
+      "maxDuration": 30
+    },
+    "api/attachment.ts": {
+      "maxDuration": 30
     }
   }
 }

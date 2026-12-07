@@ -32,7 +32,8 @@ export async function GET(request: Request): Promise<Response> {
   });
   const body = (await res.json()) as { ok: boolean; description?: string };
   const checks = {
-    ANTHROPIC_API_KEY: Boolean(config.anthropicKey),
+    SUPABASE: Boolean(process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)),
+    AI_GATEWAY: Boolean(process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY) || "uses Vercel OIDC at runtime",
     TELEGRAM_ALLOWED_USER_IDS: config.allowedUserIds.length > 0,
     browser: config.browserProvider,
     COMPOSIO_API_KEY: Boolean(config.composioKey),

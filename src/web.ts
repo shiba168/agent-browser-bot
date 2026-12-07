@@ -21,3 +21,16 @@ export const unauthorised = () => Response.json({ error: "Wrong password" }, { s
 export function ownerTelegramId(): number {
   return config.allowedUserIds[0] ?? 0;
 }
+
+/** Wrap a JSON handler: auth + error → JSON. */
+export function json(handler: (req: Request, url: URL) => Promise<unknown>) {
+  return async (req: Request): Promise<Response> => {
+    if (!isAuthorised(req)) return unauthorised();
+    try {
+      const out = await handler(req, new URL(req.url));
+      return out instanceof Response ? out : Response.json(out ?? { ok: true });
+    } catch (e) {
+      return Response.json({ error: (e as Error).message }, { status: 400 });
+    }
+  };
+}
