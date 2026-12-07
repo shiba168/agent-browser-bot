@@ -1,0 +1,31 @@
+// One-time: open https://<your-app>.vercel.app/api/setup?key=<TELEGRAM_WEBHOOK_SECRET>
+// It points your Telegram bot at this deployment.
+import { config } from "../src/config.js";
+
+export async function GET(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  if (!config.webhookSecret || url.searchParams.get("key") !== config.webhookSecret)
+    return new Response("forbidden", { status: 403 });
+  if (!config.telegramToken) return new Response("TELEGRAM_BOT_TOKEN not set", { status: 500 });
+
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL || url.host;
+  const webhook = `https://${host}/api/telegram`;
+  const res = await fetch(`https://api.telegram.org/bot${config.telegramToken}/setWebhook`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      url: webhook,
+      secret_token: config.webhookSecret,
+      allowed_updates: ["message"],
+      drop_pending_updates: true,
+    }),
+  });
+  const body = (await res.json()) as { ok: boolean; description?: string };
+  const checks = {
+    ANTHROPIC_API_KEY: Boolean(config.anthropicKey),
+    TELEGRAM_ALLOWED_USER_IDS: config.allowedUserIds.length > 0,
+    browser: config.browserProvider,
+    browserKey: config.browserProvider === "steel" ? Boolean(config.steelKey) : Boolean(config.browserbaseKey),
+  };
+  return Response.json({ webhook, telegram: body.ok ? "connected" : body.description, envChecks: checks });
+}

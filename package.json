@@ -1,0 +1,27 @@
+{
+  "name": "agent-browser-bot",
+  "version": "1.0.0",
+  "description": "Telegram-controlled AI agent with its own cloud browser and sandbox computer",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test:browser": "tsx scripts/test-browser.ts",
+    "test:agent": "tsx scripts/test-agent.ts"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@vercel/functions": "^3.12.1",
+    "@vercel/sandbox": "^5.2.0",
+    "dotenv": "^18.0.10",
+    "grammy": "^1.48.0",
+    "playwright-core": "^1.65.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "type": "module"
+}
