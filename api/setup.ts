@@ -6,6 +6,16 @@ export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
   if (!config.webhookSecret || url.searchParams.get("key") !== config.webhookSecret)
     return new Response("forbidden", { status: 403 });
+
+  // Diagnostics: /api/setup?key=...&diag=1 checks the agent code loads, without touching Telegram.
+  if (url.searchParams.get("diag")) {
+    try {
+      await import("../src/bot.js");
+      return Response.json({ modules: "ok" });
+    } catch (e) {
+      return Response.json({ modules: "failed", error: String((e as Error)?.stack ?? e).slice(0, 3000) }, { status: 500 });
+    }
+  }
   if (!config.telegramToken) return new Response("TELEGRAM_BOT_TOKEN not set", { status: 500 });
 
   const host = process.env.VERCEL_PROJECT_PRODUCTION_URL || url.host;

@@ -1,11 +1,14 @@
 // Vercel mode: Telegram webhook. We answer Telegram instantly (so it doesn't retry),
 // then keep working in the background with waitUntil until the task finishes.
 import { waitUntil } from "@vercel/functions";
-import { createBot } from "../src/bot.js";
 import { config } from "../src/config.js";
 
-let botPromise: ReturnType<typeof initBot> | undefined;
-async function initBot() {
+type BotLike = { init(): Promise<void>; handleUpdate(u: any): Promise<void> };
+let botPromise: Promise<BotLike> | undefined;
+
+async function initBot(): Promise<BotLike> {
+  // Heavy libraries load lazily so any load error is caught and logged.
+  const { createBot } = await import("../src/bot.js");
   const bot = createBot();
   await bot.init();
   return bot;
@@ -17,11 +20,14 @@ export async function POST(request: Request): Promise<Response> {
     return new Response("forbidden", { status: 403 });
   }
   const update = await request.json();
-  botPromise ??= initBot();
+  botPromise ??= initBot().catch((e) => {
+    botPromise = undefined;
+    throw e;
+  });
   waitUntil(
     botPromise
       .then((bot) => bot.handleUpdate(update))
-      .catch((e) => console.error("update failed", e)),
+      .catch((e) => console.error("update failed:", e?.stack ?? e)),
   );
   return new Response("ok");
 }
